@@ -64,6 +64,7 @@
             !Number.isSafeInteger(data.count) || data.count < 0) return;
         report = {
           config: normalize(data.config),
+          nativeAtBoot: data.nativeAtBoot === true,
           initialNativeSwitchApplied: data.initialNativeSwitchApplied,
           count: data.count,
         };

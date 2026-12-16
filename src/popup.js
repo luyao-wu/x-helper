@@ -12,7 +12,7 @@ const refresh = document.getElementById('refresh');
 document.getElementById('version').textContent = 'v' + api.runtime.getManifest().version;
 
 let settings;
-let activeTabId;
+let activeTab;
 let page;
 let error = '';
 let saving = false;
@@ -39,14 +39,20 @@ function render() {
   if (error) return showStatus(error, 'notice');
   if (!settings) return;
   const wantsNative = settings.enabled && settings.mode === 'native';
-  if (page && page.initialNativeSwitchApplied !== wantsNative) {
+  const unavailable = wantsNative && page?.nativeAtBoot && !page.initialNativeSwitchApplied;
+  const disconnected = settings.enabled && !page &&
+    /^https:\/\/(?:mobile\.)?(?:x|twitter)\.com\//i.test(activeTab?.url);
+  if (disconnected || (page && !unavailable && page.initialNativeSwitchApplied !== wantsNative)) {
     refresh.hidden = false;
     refresh.disabled = saving;
+    if (disconnected) return showStatus('未连接到 X，请刷新当前页', 'notice');
     return showStatus(settings.enabled ? '刷新此页以切换模式' : '刷新此页以完成停用', 'notice');
   }
   if (!settings.enabled) return showStatus('浏览量恢复功能已停用');
   if (!page) return showStatus(wantsNative ? '打开 X 后如未切换，请刷新页面' : '打开 X 后自动生效');
-  showStatus(page.count ? `此页已显示 ${page.count} 条帖子的浏览量` : '已连接到 X', 'active');
+  const views = page.count ? `已显示 ${page.count} 条帖子的浏览量` : '暂无可显示的浏览量';
+  if (unavailable) return showStatus(`经典模式不可用，已启用兼容显示。${views}`, 'notice');
+  showStatus(`此页${views}`, page.count ? 'active' : 'idle');
 }
 
 async function readSettings() {
@@ -69,17 +75,14 @@ async function readSettings() {
 
 async function getStatus() {
   const request = ++statusRevision;
+  let tab, reply;
   try {
-    const [tab] = await api.tabs.query({ active: true, currentWindow: true });
-    const reply = await api.tabs.sendMessage(tab.id, { type: 'GET_STATUS' });
-    if (request !== statusRevision) return;
-    activeTabId = tab.id;
-    page = reply?.ok ? reply.data : undefined;
-  } catch {
-    // Ordinary tabs have no content script.
-    if (request !== statusRevision) return;
-    page = undefined;
-  }
+    [tab] = await api.tabs.query({ active: true, currentWindow: true });
+    reply = await api.tabs.sendMessage(tab.id, { type: 'GET_STATUS' });
+  } catch { /* A tab opened before extension installation may have no receiver. */ }
+  if (request !== statusRevision) return;
+  activeTab = tab;
+  page = reply?.ok ? reply.data : undefined;
   render();
 }
 
@@ -118,7 +121,7 @@ for (const mode of modes) {
 refresh.addEventListener('click', async () => {
   refresh.disabled = true;
   try {
-    await api.tabs.reload(activeTabId);
+    await api.tabs.reload(activeTab.id);
     window.close();
   } catch {
     refresh.hidden = true;

@@ -12,6 +12,8 @@ Read view counts next to Like as you scroll through X. Keep Grok in the action b
 2. Enable Developer mode at `chrome://extensions/` or `edge://extensions/`.
 3. Select **Load unpacked**, choose the extracted folder and refresh open X tabs.
 
+**Updating an unpacked installation** — Replace the files in the folder you originally loaded. Click **Reload** on the X Helper card in `chrome://extensions/` or `edge://extensions/`, then refresh your X tabs. Refreshing the website alone leaves the old extension code loaded.
+
 Open **X Helper** in the browser toolbar. The controls are in Chinese.
 
 | Control | What it does |
@@ -31,7 +33,9 @@ Choose one installation per browser to avoid loading the counter twice.
 
 ## How it works
 
-The counter reads data already present in the React components on X. It batches changes by post and checks visible counts every three seconds while the tab is in view. Extension settings sync across open X tabs. No API key or external service is needed.
+The counter supports both generations of X's action bar. It reads the post's React components and can fall back to the full view count in the action bar's accessibility label. It keeps existing counters in place, including the main post on a thread, and handles each reply separately.
+
+It batches changes by post and checks visible counts every three seconds while the tab is in view. Extension settings sync across open X tabs. No API key or external service is needed.
 
 X Helper leaves out counts that X does not provide. Changes to the web app can affect the counter and the classic layout option.
 

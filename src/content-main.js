@@ -7,8 +7,9 @@
   window[installed] = true;
 
   const SETTINGS = 'x-helper.settings';
-  const CARD = 'article[data-testid="tweet"]';
-  const ANALYTICS = 'a:is([href$="/analytics"],[href*="/analytics?"],[href*="/analytics#"])';
+  const CARD = 'article';
+  const LIKE = '[data-testid="like"],[data-testid="unlike"],[data-engagement-action="like"]';
+  const GROUP = '[role="group"]';
   const SWITCH = 'responsive_web_grok_replaces_view_count_enabled';
   let config = { enabled: true, mode: 'coexist', exactCount: false };
   let initialNativeSwitchApplied = false;
@@ -29,6 +30,14 @@
   try { config = preferences(localStorage.getItem(SETTINGS)); } catch { /* Storage blocked */ }
 
   function applySwitch(state) {
+    // The new web client uses boolean overrides, not the legacy { value } maps.
+    const features = state?.featureSwitchPayload?.features;
+    if (features) {
+      try {
+        features[SWITCH] = false;
+        initialNativeSwitchApplied = features[SWITCH] === false;
+      } catch { /* Continue with the inline counter on read-only pages. */ }
+    }
     const flags = state?.featureSwitch;
     for (const map of [flags?.defaultConfig, flags?.user?.config]) {
       if (!map) continue;
@@ -42,16 +51,23 @@
 
   // Only classic mode needs to intercept X's first state assignment. Restore a
   // regular writable property before returning control to the bootstrap script.
-  if (config.enabled && config.mode === 'native') {
-    const name = '__INITIAL_STATE__';
+  const nativeAtBoot = config.enabled && config.mode === 'native';
+  function interceptState(name) {
     if (name in window) applySwitch(window[name]);
-    else Object.defineProperty(window, name, {
-      configurable: true, enumerable: true,
-      set(value) {
+    else if (document.readyState === 'loading') {
+      const set = value => {
         Object.defineProperty(window, name, { value, writable: true, configurable: true, enumerable: true });
         applySwitch(value);
-      },
-    });
+      };
+      Object.defineProperty(window, name, { configurable: true, enumerable: true, set });
+      document.addEventListener('DOMContentLoaded', () => {
+        if (Object.getOwnPropertyDescriptor(window, name)?.set === set) delete window[name];
+      }, { once: true });
+    }
+  }
+  if (nativeAtBoot) {
+    interceptState('__INITIAL_STATE__');
+    interceptState('__INITIAL_DATA__');
   }
 
   function* ancestors(element) {
@@ -68,27 +84,79 @@
     for (let i = 0; fiber && i < 64; i++, fiber = fiber.return) yield fiber;
   }
 
-  function readPost(card, group, like) {
-    let tweet, live;
-    for (const element of [card, group, like]) {
-      for (const fiber of ancestors(element)) {
-        const props = fiber.memoizedProps;
-        if (props?.isFocalTweet || props?.isFocal) return;
-        tweet ??= props?.tweet;
-        live ??= props?.liveCounts;
-        if (tweet && live) break;
-      }
-      if (tweet && live) break;
+  function permalink(href) {
+    const match = /^\/(\w{1,15})\/status\/(\d+)\/?(?:[?#].*)?$/.exec(href);
+    return match && { handle: match[1], id: match[2] };
+  }
+
+  function cardIdentity(card) {
+    for (const anchor of card.querySelectorAll('a[id$="-time"], a[href*="/status/"]:has(time)')) {
+      if (anchor.closest(CARD) !== card) continue;
+      const post = permalink(anchor.getAttribute('href'));
+      if (post) return post;
     }
-    const post = tweet?.retweeted_status ?? tweet;
-    const id = String(post?.id_str ?? post?.rest_id);
-    const value = live?.viewCount ?? post?.views?.count;
-    const state = live?.viewCountState ?? post?.views?.state;
-    if (!/^\d+$/.test(id) || !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) return;
-    if (/^(disabled|hidden|unavailable)/i.test(state)) return;
-    const name = post.user?.screen_name;
-    const handle = typeof name === 'string' && /^\w{1,15}$/.test(name) ? name : 'i';
-    return { count: Number(value), path: `/${handle}/status/${id}/analytics` };
+    return permalink(card.closest('[data-href]')?.getAttribute('data-href'));
+  }
+
+  function ariaViews(element) {
+    // Only accept a complete integer with an explicit views unit. A Grok action
+    // group can end in a bookmark count instead, and compact text is lossy.
+    const label = element?.getAttribute('aria-label') || '';
+    const match = /(?:^|[、,，]\s*|\s)(\d{1,3}(?:,\d{3})+|\d+)\s*(?:views?\b|次(?:观看|觀看|浏览|瀏覽)|回(?:表示)?|件の表示)/i.exec(label);
+    return match?.[1].replaceAll(',', '');
+  }
+
+  function readPost(card, group, like) {
+    let identity = cardIdentity(card);
+    let live, views, fragment;
+    const visited = new Set();
+    // In X's Relay layout the action has the views fragment, while a parent
+    // supplies the permalink. Only combine fragments of the same post.
+    for (const element of [like, group, card]) {
+      for (const fiber of ancestors(element)) {
+        if (visited.has(fiber) || (fiber.type === 'article' && fiber.stateNode !== card)) break;
+        visited.add(fiber);
+        const props = fiber.memoizedProps;
+        if (!props) continue;
+        if (props.isFocalTweet || props.isFocal) return;
+        if (props.liveCounts?.viewCount != null) live ??= props.liveCounts;
+        const post = props.tweet?.retweeted_status ?? props.tweet;
+        if (!post) continue;
+        if (fragment && post.__id && post.__id !== fragment) continue;
+        const link = permalink(post.permalink?.href);
+        const id = link?.id ?? post.id_str ?? post.rest_id;
+        if (id != null && /^\d+$/.test(id)) {
+          if (identity && identity.id !== String(id)) continue;
+          const name = post.user?.screen_name;
+          identity ??= link || { id: String(id), handle: typeof name === 'string' && /^\w{1,15}$/.test(name) ? name : 'i' };
+        }
+        if (post.views?.count != null || post.views?.state) {
+          views ??= post.views;
+          fragment ??= post.__id;
+        }
+        if (views && identity && live) break;
+      }
+    }
+    if (!identity || location.pathname.split('/status/')[1]?.split('/')[0] === identity.id) return;
+    if (/^(disabled|hidden|unavailable)/i.test(live?.viewCountState ?? views?.state)) return;
+    const value = live?.viewCount ?? views?.count ?? ariaViews(group);
+    if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) return;
+    const { id, handle } = identity;
+    return { count: Number(value), id, path: '/' + handle + '/status/' + id + '/analytics' };
+  }
+
+  function nativeCounter(group, id, box) {
+    for (const action of group.querySelectorAll('a[href*="/analytics"], [data-engagement-action="generic"]')) {
+      if (box?.contains(action) || action.closest(GROUP) !== group) continue;
+      if (action.matches('a[href*="/analytics"]')) {
+        if (!action.pathname.replace(/\/$/, '').endsWith('/status/' + id + '/analytics')) continue;
+      } else {
+        const button = action.querySelector('button, a');
+        if (!action.querySelector('use[href$="#icon-bar-chart"]') && !ariaViews(button)) continue;
+      }
+      if (/\p{Nd}/u.test(action.innerText) && !action.closest('[hidden]') &&
+          action.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) !== false) return action;
+    }
   }
 
   let language, full, compact, label;
@@ -181,6 +249,7 @@
   let frame, timer, iconColor, scrollFrame;
 
   function clearCounter(record) {
+    record.native = null;
     record.box?.remove();
     record.box = null;
     restore(record);
@@ -202,15 +271,13 @@
       records.set(card, record);
       viewport?.observe(card);
     }
-    const like = card.querySelector('[data-testid="like"],[data-testid="unlike"]');
-    const group = like?.closest('[role="group"]');
-    const native = [...card.querySelectorAll(ANALYTICS)].find(a =>
-      !record.box?.contains(a) && a.closest(CARD) === card
-    );
-    if (!native && (!group || group === like || group.closest(CARD) !== card)) return clearCounter(record);
+    const like = [...card.querySelectorAll(LIKE)].find(action => action.closest(CARD) === card);
+    const group = like?.closest(GROUP);
+    if (!group || group === like || group.closest(CARD) !== card) return clearCounter(record);
     const post = readPost(card, group, like);
     if (!post) return clearCounter(record);
     const { exact, text } = format(post.count);
+    const native = record.native = nativeCounter(group, post.id, record.box);
     if (native) {
       record.box?.remove();
       record.box = null;
@@ -223,9 +290,13 @@
     while (slot.parentElement !== group) slot = slot.parentElement;
     const box = record.box ??= createCounter();
     const link = box.firstChild;
+    if (like.hasAttribute('data-engagement-action')) {
+      box.style.flex = '1 1 auto';
+      link.style.paddingInline = '6px';
+    }
     // Sample one neutral action icon per batch, including after theme changes.
     if (!iconColor) {
-      const reply = group.querySelector('[data-testid="reply"] svg');
+      const reply = group.querySelector('[data-testid="reply"] svg, [data-engagement-action="reply"] svg');
       iconColor = reply ? getComputedStyle(reply).color : 'rgb(102, 116, 128)';
     }
     if (link.style.color !== iconColor) link.style.color = iconColor;
@@ -242,7 +313,7 @@
   function observe() {
     changes.observe(document, {
       subtree: true, childList: true, characterData: true,
-      attributeFilter: ['href', 'role', 'data-testid', 'lang'],
+      attributeFilter: ['href', 'role', 'data-testid', 'data-engagement-action', 'data-href', 'aria-label', 'hidden', 'lang'],
     });
   }
 
@@ -362,8 +433,11 @@
   });
 
   window.addEventListener('x-helper:query', () => {
-    const count = document.querySelectorAll(`${CARD} ${ANALYTICS}`).length;
-    const detail = JSON.stringify({ config, initialNativeSwitchApplied, count });
+    let count = 0;
+    for (const { box, native } of records.values()) {
+      if (box?.isConnected || native?.isConnected) count++;
+    }
+    const detail = JSON.stringify({ config, nativeAtBoot, initialNativeSwitchApplied, count });
     window.dispatchEvent(new CustomEvent('x-helper:report', { detail }));
   });
 
