@@ -13,6 +13,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0 auto;
   width: 352px;
@@ -195,7 +199,7 @@ fieldset:enabled label:hover input:not(:checked) + .card {
 
 .precision {
   justify-content: space-between;
-  padding-block: 18px;
+  padding-block: 15px;
 }
 
 .precision small {
@@ -255,6 +259,79 @@ button:enabled:hover {
   background: #24483f;
 }
 
+#consentPanel {
+  padding: 18px 19px 0;
+}
+
+#consentTitle {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+#consentPanel p {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #c4ccd4;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.choices button {
+  min-height: 40px;
+  border-radius: 10px;
+}
+
+#declineConsent {
+  background: #1c2027;
+  border: 1px solid #383f48;
+  color: #e3e8ec;
+}
+
+#acceptConsent {
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.choices button:enabled:hover {
+  filter: brightness(1.12);
+}
+
+.privacy {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 42px;
+  margin: 0 19px;
+  font-size: 12px;
+}
+
+#options:not([hidden]) + .privacy {
+  border-top: 1px solid var(--line);
+}
+
+#privacyLink,
+#revokeConsent {
+  color: var(--muted);
+  text-decoration: none;
+  padding: 7px 0;
+  font-weight: 500;
+  background: none;
+}
+
+#privacyLink:hover,
+#revokeConsent:enabled:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+a:focus-visible,
 input[role="switch"]:focus-visible,
 button:focus-visible,
 .modes input:focus-visible + .card {

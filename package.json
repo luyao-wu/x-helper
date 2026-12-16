@@ -1,6 +1,6 @@
 {
   "name": "x-helper",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": "luyao-wu",
   "description": "View post counts alongside Grok on X. Includes a browser extension and a userscript.",
   "homepage": "https://github.com/luyao-wu/x-helper",

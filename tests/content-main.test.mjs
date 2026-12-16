@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright';
 
@@ -15,15 +16,7 @@ async function settle(page) {
 
 async function timeline(t, config = {}) {
   const origin = 'https://timeline.test';
-  const page = await browser.newPage({
-    storageState: {
-      cookies: [],
-      origins: [{ origin, localStorage: [{
-        name: 'x-helper.settings',
-        value: JSON.stringify({ configVersion: 2, ...config }),
-      }] }],
-    },
-  });
+  const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   t.after(async () => {
@@ -49,7 +42,13 @@ async function timeline(t, config = {}) {
     errors.push('Unexpected request to ' + route.request().url());
     return route.abort();
   });
-  await page.addInitScript({ path: 'src/content-main.js' });
+  const script = await readFile('src/content-main.js', 'utf8');
+  await page.addInitScript({ content: script + `
+    window.dispatchEvent(new CustomEvent('x-helper:connect', { detail: 'x-helper:settings:test' }));
+    window.dispatchEvent(new CustomEvent('x-helper:settings:test', {
+      detail: ${JSON.stringify({ enabled: true, ...config })}
+    }));
+  ` });
   await page.goto(origin);
   await page.evaluate(() => {
     window.reads = [];
@@ -85,7 +84,7 @@ async function timeline(t, config = {}) {
 
 async function configure(page, patch) {
   await page.evaluate(detail => {
-    window.dispatchEvent(new CustomEvent('x-helper:settings', { detail }));
+    window.dispatchEvent(new CustomEvent('x-helper:settings:test', { detail }));
   }, JSON.stringify(patch));
   await settle(page);
 }
@@ -332,7 +331,7 @@ test('restores the latest native abbreviation and leaves newer X text untouched'
   await configure(page, { exactCount: true });
   await page.evaluate(() => {
     document.querySelector('#post2 a span').textContent = '5万';
-    window.dispatchEvent(new CustomEvent('x-helper:settings', { detail: { enabled: false } }));
+    window.dispatchEvent(new CustomEvent('x-helper:settings:test', { detail: { enabled: false } }));
   });
   assert.equal(await page.locator('#post2 a').textContent(), '5万');
 });

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name               X Helper
 // @namespace          https://github.com/luyao-wu/x-helper
-// @version            1.0.1
+// @version            1.0.2
 // @author             luyao-wu
 // @license            MIT
 // @homepageURL        https://github.com/luyao-wu/x-helper
@@ -47,12 +47,11 @@ SOFTWARE.
   if (window[installed]) return;
   window[installed] = true;
 
-  const SETTINGS = 'x-helper.settings';
   const CARD = 'article';
   const LIKE = '[data-testid="like"],[data-testid="unlike"],[data-engagement-action="like"]';
   const GROUP = '[role="group"]';
   const SWITCH = 'responsive_web_grok_replaces_view_count_enabled';
-  let config = { enabled: true, mode: 'coexist', exactCount: false };
+  let config = { enabled: false, mode: 'coexist', exactCount: false };
   let initialNativeSwitchApplied = false;
 
   function preferences(input) {
@@ -67,8 +66,6 @@ SOFTWARE.
     if (['coexist', 'native'].includes(input.mode)) next.mode = input.mode;
     return next;
   }
-
-  try { config = preferences(localStorage.getItem(SETTINGS)); } catch { /* Storage blocked */ }
 
   function applySwitch(state) {
     // The new web client uses boolean overrides, not the legacy { value } maps.
@@ -92,23 +89,20 @@ SOFTWARE.
 
   // Only classic mode needs to intercept X's first state assignment. Restore a
   // regular writable property before returning control to the bootstrap script.
-  const nativeAtBoot = config.enabled && config.mode === 'native';
+  let nativeAtBoot = false;
+  let initialized = false;
   function interceptState(name) {
     if (name in window) applySwitch(window[name]);
     else if (document.readyState === 'loading') {
       const set = value => {
         Object.defineProperty(window, name, { value, writable: true, configurable: true, enumerable: true });
-        applySwitch(value);
+        if (config.enabled && config.mode === 'native') applySwitch(value);
       };
       Object.defineProperty(window, name, { configurable: true, enumerable: true, set });
       document.addEventListener('DOMContentLoaded', () => {
         if (Object.getOwnPropertyDescriptor(window, name)?.set === set) delete window[name];
       }, { once: true });
     }
-  }
-  if (nativeAtBoot) {
-    interceptState('__INITIAL_STATE__');
-    interceptState('__INITIAL_DATA__');
   }
 
   function* ancestors(element) {
@@ -462,16 +456,32 @@ SOFTWARE.
     records.clear();
   }
 
-  window.addEventListener('x-helper:settings', event => {
+  function configure(event) {
     const prev = config;
     config = preferences(event.detail);
     if (prev === config) return;
-    try { localStorage.setItem(SETTINGS, JSON.stringify(config)); } catch { /* Session only */ }
+    if (!initialized) {
+      initialized = true;
+      nativeAtBoot = config.enabled && config.mode === 'native';
+      if (nativeAtBoot) {
+        interceptState('__INITIAL_STATE__');
+        interceptState('__INITIAL_DATA__');
+      }
+    }
     if (prev.enabled !== config.enabled) config.enabled ? start() : stop();
     else if (config.enabled && prev.exactCount !== config.exactCount) {
       records.forEach((_, card) => enqueue(card));
     }
-  });
+  }
+
+  // Bind once at document start. No website storage, DOM scan or timer before
+  // the isolated extension script supplies an explicitly enabled configuration.
+  window.addEventListener('x-helper:connect', event => {
+    if (typeof event.detail === 'string' && event.detail.startsWith('x-helper:settings:')) {
+      window.addEventListener(event.detail, configure);
+      event.preventDefault(); // Acknowledge the channel so the bridge stops announcing it.
+    }
+  }, { once: true });
 
   window.addEventListener('x-helper:query', () => {
     let count = 0;
@@ -482,5 +492,8 @@ SOFTWARE.
     window.dispatchEvent(new CustomEvent('x-helper:report', { detail }));
   });
 
-  if (config.enabled) start();
+  window.dispatchEvent(new Event('x-helper:ready'));
 })();
+
+window.dispatchEvent(new CustomEvent('x-helper:connect', { detail: 'x-helper:settings:standalone' }));
+window.dispatchEvent(new CustomEvent('x-helper:settings:standalone', { detail: { enabled: true } }));

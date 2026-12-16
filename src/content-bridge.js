@@ -2,30 +2,37 @@
   'use strict';
 
   const api = globalThis.browser ?? globalThis.chrome;
-  const keys = ['enabled', 'mode', 'exactCount'];
+  const keys = ['consent', 'enabled', 'mode', 'exactCount'];
+  const channel = 'x-helper:settings:' + crypto.randomUUID();
   let current;
   let revision = 0;
 
   function normalize(value) {
     return {
-      enabled: value?.enabled !== false,
+      enabled: value?.enabled === true,
       mode: value?.mode === 'native' ? 'native' : 'coexist',
       exactCount: value?.exactCount === true,
     };
   }
 
   function publish(value) {
-    current = normalize(value);
-    const detail = JSON.stringify(current);
-    // The page script needs this snapshot before asynchronous extension storage
-    // is available on the next navigation.
-    try {
-      window.localStorage.setItem('x-helper.settings', detail);
-    } catch {
-      // A browser may block site storage. Live updates still work.
-    }
-    window.dispatchEvent(new CustomEvent('x-helper:settings', { detail }));
+    current = value;
+    const allowed = value.consent === true && value.enabled === true;
+    const detail = JSON.stringify(normalize(allowed ? value : null));
+    window.dispatchEvent(new CustomEvent(channel, { detail }));
   }
+
+  function connect() {
+    const connectEvent = new CustomEvent('x-helper:connect', { detail: channel, cancelable: true });
+    if (!window.dispatchEvent(connectEvent)) {
+      window.removeEventListener('x-helper:ready', connect);
+      if (current) publish(current);
+    }
+  }
+
+  // Safari may load the page script asynchronously.
+  window.addEventListener('x-helper:ready', connect, { once: true });
+  connect();
 
   async function readStorage() {
     const request = ++revision;
@@ -33,7 +40,7 @@
     try {
       stored = await api.storage.local.get(keys);
     } catch {
-      return;
+      stored = {};
     }
     if (request === revision) publish(stored);
   }
@@ -83,10 +90,17 @@
 
   api.runtime.onMessage.addListener((message, sender, respond) => {
     if (message?.type !== 'GET_STATUS' || sender.id !== api.runtime.id) return;
-    const data = queryPage();
+    const data = current?.consent === true && queryPage();
     respond(data ? { ok: true, data } : { ok: false });
   });
 
+  window.addEventListener('pagehide', event => {
+    if (event.persisted) {
+      revision++;
+      publish({});
+      current = undefined;
+    }
+  });
   window.addEventListener('pageshow', event => {
     if (event.persisted) void readStorage();
   });

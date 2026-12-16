@@ -1,6 +1,6 @@
 # X Helper
 
-[luyao-wu](https://github.com/luyao-wu) · [简体中文](README.zh-CN.md) · [Download ZIP](https://github.com/luyao-wu/x-helper/archive/refs/heads/main.zip) · [Install userscript](https://raw.githubusercontent.com/luyao-wu/x-helper/main/userscript/x-helper.user.js)
+[luyao-wu](https://github.com/luyao-wu) · [简体中文](README.zh-CN.md) · [Privacy policy](PRIVACY.md#english) · [Download ZIP](https://github.com/luyao-wu/x-helper/archive/refs/heads/main.zip) · [Install userscript](https://raw.githubusercontent.com/luyao-wu/x-helper/main/userscript/x-helper.user.js)
 
 Read view counts next to Like as you scroll through X. Keep Grok in the action bar, hover for the full count, or click through to post analytics when X makes it available.
 
@@ -10,24 +10,28 @@ Read view counts next to Like as you scroll through X. Keep Grok in the action b
 
 1. [Download the repository](https://github.com/luyao-wu/x-helper/archive/refs/heads/main.zip) and unzip it. Keep the folder that contains `manifest.json`.
 2. Enable Developer mode at `chrome://extensions/` or `edge://extensions/`.
-3. Select **Load unpacked**, choose the extracted folder and refresh open X tabs.
+3. Select **Load unpacked** and choose the extracted folder.
+4. Open **X Helper** in the toolbar. Read the [privacy policy](PRIVACY.md#english), choose **同意并启用** (Agree and enable) and refresh any open X tabs. Choosing **暂不启用** (Not now) leaves the counter off. You can decide later by reopening the popup.
 
 **Updating an unpacked installation** — Replace the files in the folder you originally loaded. Click **Reload** on the X Helper card in `chrome://extensions/` or `edge://extensions/`, then refresh your X tabs. Refreshing the website alone leaves the old extension code loaded.
 
-Open **X Helper** in the browser toolbar. The controls are in Chinese.
+## Settings and privacy
+
+The extension waits for your consent before reading post data. It processes counts and post links on your device and stores your choices locally in the browser. The popup controls are in Chinese.
 
 | Control | What it does |
 | --- | --- |
 | 共存模式 | Show views alongside Grok, skipping counters that X already displays. |
-| 经典模式 | Ask X to use its classic layout at page startup. Reload the tab when prompted. |
+| 经典模式 | Try to restore X's native counter at page startup. Reload the tab when prompted. |
 | 显示精确数字 | Switch between compact and full values, such as 12.3K and 12,345. |
-| 已启用 | Turn off to remove added counters and restore native text. |
+| 已启用 | Turn off to pause counting and restore native text. Your consent and preferences are kept. |
+| 撤回同意 | Withdraw consent and stop processing posts until you agree again. Reload open X tabs if you used classic mode. |
 
 ## More options
 
 Choose one installation per browser to avoid loading the counter twice.
 
-- **Userscript** — Open [x-helper.user.js](https://raw.githubusercontent.com/luyao-wu/x-helper/main/userscript/x-helper.user.js) with Tampermonkey or Violentmonkey installed. This edition provides the default layout without a settings panel.
+- **Userscript** — Open [x-helper.user.js](https://raw.githubusercontent.com/luyao-wu/x-helper/main/userscript/x-helper.user.js) with Tampermonkey or Violentmonkey installed. This standalone version runs independently of the extension's consent and settings panel. Use your userscript manager to disable or remove it.
 - **Firefox** — After building, open `about:debugging#/runtime/this-firefox` and temporarily load `dist/firefox/manifest.json` for the current session.
 - **Safari** — Use a userscript manager or run `xcrun safari-web-extension-converter dist/safari` on a Mac with Xcode after building.
 

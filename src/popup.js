@@ -1,7 +1,11 @@
 'use strict';
 
 const api = globalThis.browser ?? globalThis.chrome;
-const defaults = { enabled: true, mode: 'coexist', exactCount: false };
+const defaults = { consent: false, enabled: false, mode: 'coexist', exactCount: false };
+const consentPanel = document.getElementById('consentPanel');
+const accept = document.getElementById('acceptConsent');
+const decline = document.getElementById('declineConsent');
+const revoke = document.getElementById('revokeConsent');
 const enabled = document.getElementById('enabledToggle');
 const exactCount = document.getElementById('exactCountToggle');
 const modes = document.querySelectorAll('input[name="mode"]');
@@ -15,6 +19,7 @@ let settings;
 let activeTab;
 let page;
 let error = '';
+let consentNotice = '';
 let saving = false;
 let pending = {};
 let readRevision = 0;
@@ -26,8 +31,13 @@ function showStatus(text, state = 'idle') {
 }
 
 function render() {
-  enabled.disabled = !settings;
-  options.disabled = !settings?.enabled;
+  const allowed = settings?.consent === true;
+  consentPanel.hidden = !settings || allowed;
+  enabled.closest('label').hidden = !allowed;
+  options.hidden = revoke.hidden = !allowed;
+  accept.disabled = decline.disabled = revoke.disabled = saving;
+  enabled.disabled = !allowed;
+  options.disabled = !allowed || !settings.enabled;
   if (settings) {
     enabled.checked = settings.enabled;
     powerText.textContent = settings.enabled ? '已启用' : '已停用';
@@ -36,8 +46,10 @@ function render() {
   }
 
   refresh.hidden = true;
+  statusText.closest('footer').hidden = !!settings && !allowed && !error && !consentNotice;
   if (error) return showStatus(error, 'notice');
   if (!settings) return;
+  if (!allowed) return showStatus(saving ? '正在保存…' : consentNotice);
   const wantsNative = settings.enabled && settings.mode === 'native';
   const unavailable = wantsNative && page?.nativeAtBoot && !page.initialNativeSwitchApplied;
   const disconnected = settings.enabled && !page &&
@@ -57,11 +69,13 @@ function render() {
 
 async function readSettings() {
   const request = ++readRevision;
+  statusRevision++;
   try {
     const stored = await api.storage.local.get(defaults);
     if (request !== readRevision) return;
     settings = {
-      enabled: stored.enabled !== false,
+      consent: stored.consent === true,
+      enabled: stored.consent === true && stored.enabled === true,
       mode: stored.mode === 'native' ? 'native' : 'coexist',
       exactCount: stored.exactCount === true,
     };
@@ -70,7 +84,12 @@ async function readSettings() {
     settings = undefined;
     error = '无法读取设置，请重新打开扩展';
   }
+  if (!settings?.consent) {
+    activeTab = undefined;
+    page = undefined;
+  }
   render();
+  if (settings?.consent) void getStatus();
 }
 
 async function getStatus() {
@@ -78,6 +97,7 @@ async function getStatus() {
   let tab, reply;
   try {
     [tab] = await api.tabs.query({ active: true, currentWindow: true });
+    if (request !== statusRevision || !settings?.consent) return;
     reply = await api.tabs.sendMessage(tab.id, { type: 'GET_STATUS' });
   } catch { /* A tab opened before extension installation may have no receiver. */ }
   if (request !== statusRevision) return;
@@ -89,13 +109,17 @@ async function getStatus() {
 // Paint immediately. Serialize writes and combine changes made while a write
 // is pending so an older response cannot undo a newer click.
 async function change(patch) {
+  if (!settings || (!settings.consent && !('consent' in patch))) return;
   readRevision++;
+  statusRevision++;
   error = '';
-  Object.assign(settings, patch);
+  // Wait for consent to be persisted before accessing the active tab.
+  if (!('consent' in patch)) Object.assign(settings, patch);
   Object.assign(pending, patch);
-  render();
-  if (saving) return;
+  if (saving) return render();
   saving = true;
+  render();
+  if ('consent' in patch) enabled.disabled = options.disabled = true;
   refresh.disabled = true;
   try {
     while (Object.keys(pending).length) {
@@ -109,9 +133,21 @@ async function change(patch) {
   }
   saving = false;
   await readSettings();
-  void getStatus();
 }
 
+function chooseConsent(consent) {
+  if (!settings || saving) return;
+  consentNotice = '';
+  if (!consent) {
+    consentNotice = settings.consent ? '已撤回同意，扩展已停用' : '暂未启用，随时可以重新选择';
+    if (page?.initialNativeSwitchApplied) consentNotice = '已撤回同意，刷新 X 页面可还原布局';
+  }
+  void change({ consent, enabled: consent });
+}
+
+accept.addEventListener('click', () => chooseConsent(true));
+decline.addEventListener('click', () => chooseConsent(false));
+revoke.addEventListener('click', () => chooseConsent(false));
 enabled.addEventListener('change', () => change({ enabled: enabled.checked }));
 exactCount.addEventListener('change', () => change({ exactCount: exactCount.checked }));
 for (const mode of modes) {
@@ -119,6 +155,7 @@ for (const mode of modes) {
 }
 
 refresh.addEventListener('click', async () => {
+  if (!settings?.consent || !activeTab || saving) return;
   refresh.disabled = true;
   try {
     await api.tabs.reload(activeTab.id);
@@ -136,4 +173,3 @@ api.storage.onChanged.addListener((changes, area) => {
 });
 
 void readSettings();
-void getStatus();

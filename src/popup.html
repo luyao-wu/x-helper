@@ -15,13 +15,24 @@
           <h1>X Helper</h1>
           <p>luyao-wu <span aria-hidden="true">·</span> <span id="version"></span></p>
         </div>
-        <label class="power" for="enabledToggle">
-          <span id="powerText" aria-hidden="true">已启用</span>
-          <input type="checkbox" role="switch" id="enabledToggle" aria-label="启用 X Helper" checked disabled>
+        <label class="power" for="enabledToggle" hidden>
+          <span id="powerText" aria-hidden="true">已停用</span>
+          <input type="checkbox" role="switch" id="enabledToggle" aria-label="启用 X Helper" disabled>
         </label>
       </header>
 
-      <fieldset id="options" disabled>
+      <section id="consentPanel" aria-labelledby="consentTitle" hidden>
+        <h2 id="consentTitle">在点赞旁查看浏览量</h2>
+        <p>同意后，X Helper 会读取 X（Twitter）网页上的帖子 ID、链接（含公开账号名）、浏览量、页面布局和语言，将数字显示在对应的帖子下方。</p>
+        <p>打开面板时，扩展会读取当前标签页网址，判断是否支持该页面。</p>
+        <p>数据只在本机处理，不会上传。设置仅保存在扩展的本地存储中。你可随时撤回同意。</p>
+        <div class="choices">
+          <button id="declineConsent" type="button">暂不启用</button>
+          <button id="acceptConsent" type="button">同意并启用</button>
+        </div>
+      </section>
+
+      <fieldset id="options" disabled hidden>
         <legend>浏览量显示模式</legend>
         <div class="modes">
           <label data-mode="coexist">
@@ -53,6 +64,12 @@
           <input type="checkbox" role="switch" id="exactCountToggle">
         </label>
       </fieldset>
+
+      <div class="privacy">
+        <a id="privacyLink" href="https://github.com/luyao-wu/x-helper/blob/main/PRIVACY.md"
+           rel="noopener noreferrer" target="_blank">隐私政策 <span aria-hidden="true">↗</span></a>
+        <button id="revokeConsent" type="button" hidden>撤回同意</button>
+      </div>
 
       <footer>
         <span id="status" role="status">正在读取设置…</span>

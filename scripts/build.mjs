@@ -43,7 +43,11 @@ function userscript() {
   ];
   const meta = fields.map(([key, value]) => '// @' + key.padEnd(19) + value);
   return ['// ==UserScript==', ...meta, '// ==/UserScript==', '', '/*',
-    license.trim(), '*/', '', main].join('\n');
+    license.trim(), '*/', '', main,
+    // Standalone installation is controlled by the userscript manager.
+    "window.dispatchEvent(new CustomEvent('x-helper:connect', { detail: 'x-helper:settings:standalone' }));",
+    "window.dispatchEvent(new CustomEvent('x-helper:settings:standalone', { detail: { enabled: true } }));",
+    ''].join('\n');
 }
 
 const safari = {
