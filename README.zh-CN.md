@@ -1,0 +1,50 @@
+# X Helper
+
+[luyao-wu](https://github.com/luyao-wu) · [English](README.md) · [下载源码](https://github.com/luyao-wu/x-helper/archive/refs/heads/main.zip) · [安装用户脚本](https://raw.githubusercontent.com/luyao-wu/x-helper/main/userscript/x-helper.user.js)
+
+在 X 网页版刷时间线时，直接在点赞旁查看帖子浏览量。默认保留底部 Grok 按钮。鼠标移到浏览量上即可看到完整数字，点击可打开 X 提供的帖子分析入口。
+
+<img src="assets/panel.png" width="352" alt="X Helper 设置面板，显示共存模式、经典模式和精确数字开关">
+
+## 在 Chrome 中使用
+
+1. [下载 ZIP](https://github.com/luyao-wu/x-helper/archive/refs/heads/main.zip)，解压后保留含有 `manifest.json` 的 `x-helper-main` 文件夹。
+2. 访问 `chrome://extensions/`，打开开发者模式。Edge 用户访问 `edge://extensions/`。
+3. 点击「加载已解压的扩展程序」，选择该文件夹。刷新已打开的 X 标签页。
+4. 从工具栏打开 **X Helper**。开启「显示精确数字」后，`1.2万` 会显示为 `12,345`。切换「经典模式」时按提示刷新页面。
+
+## 其他安装方式
+
+浏览器扩展与用户脚本任选一种，避免同时启用。
+
+- **用户脚本**　安装 Tampermonkey 或 Violentmonkey 后，打开 [x-helper.user.js](https://raw.githubusercontent.com/luyao-wu/x-helper/main/userscript/x-helper.user.js)。脚本版使用默认布局，不带工具栏设置面板。
+- **Firefox**　构建后，打开 `about:debugging#/runtime/this-firefox`，临时载入 `dist/firefox/manifest.json`。重启后需重新载入。
+- **Safari**　可使用支持用户脚本的扩展，或在装有 Xcode 的 Mac 上执行 `xcrun safari-web-extension-converter dist/safari` 转换构建目录。
+
+## 工作方式
+
+X Helper 从当前页面的 React 组件读取浏览量，不需要 API 密钥。它按帧合并帖子变动，每 3 秒校对可见帖子的数字，切到后台时跳过定时校对。暂停时会移除补充的计数，并还原扩展修改过的数字。多个 X 标签页共享扩展设置。
+
+经典模式会尝试在页面初始化时恢复 X 的原生布局。X 未提供浏览量时不会显示估算值。X 改版或调整数据字段可能影响功能。
+
+## 开发
+
+使用 Node.js 22。构建和静态检查只依赖 Node，生成压缩包还需系统提供 `zip`。
+
+```sh
+npm run audit:security
+npm run build
+npm run build:zip
+```
+
+输出目录为 `dist/`。构建同时会从 [页面脚本](src/content-main.js) 生成 [用户脚本](userscript/x-helper.user.js)。
+
+```sh
+npm ci
+npx playwright install chromium
+npm test
+```
+
+测试在 Chromium 的临时环境里使用模拟帖子，不需要个人账号。测试覆盖增量渲染、滚动、去重、暂停恢复和多标签页同步。线上 X、Firefox 和 Safari 仍需单独验证。
+
+[MIT 许可证](LICENSE) · © 2026 luyao-wu

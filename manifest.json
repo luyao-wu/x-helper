@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "X Helper",
+  "version": "1.0.0",
+  "author": "luyao-wu",
+  "homepage_url": "https://github.com/luyao-wu/x-helper",
+  "description": "直接在 X 时间线查看帖子浏览量。保留 Grok，可切换精确数字与经典布局。",
+  "permissions": [
+    "activeTab",
+    "storage"
+  ],
+  "action": {
+    "default_title": "X Helper · luyao-wu",
+    "default_popup": "src/popup.html"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "js": [
+        "src/content-main.js"
+      ],
+      "matches": [
+        "https://x.com/*",
+        "https://mobile.x.com/*",
+        "https://twitter.com/*",
+        "https://mobile.twitter.com/*"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "js": [
+        "src/content-bridge.js"
+      ],
+      "matches": [
+        "https://x.com/*",
+        "https://mobile.x.com/*",
+        "https://twitter.com/*",
+        "https://mobile.twitter.com/*"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}

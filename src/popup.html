@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>X Helper · luyao-wu</title>
+    <link rel="stylesheet" href="popup.css">
+    <script src="popup.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="../icons/icon128.png" width="40" height="40" alt="">
+        <div class="brand">
+          <h1>X Helper</h1>
+          <p>luyao-wu <span aria-hidden="true">·</span> <span id="version"></span></p>
+        </div>
+        <label class="power" for="enabledToggle">
+          <span id="powerText" aria-hidden="true">已启用</span>
+          <input type="checkbox" role="switch" id="enabledToggle" aria-label="启用 X Helper" checked disabled>
+        </label>
+      </header>
+
+      <fieldset id="options" disabled>
+        <legend>浏览量显示模式</legend>
+        <div class="modes">
+          <label data-mode="coexist">
+            <input type="radio" name="mode" value="coexist" checked>
+            <span class="card">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 19v-6m5 6V5m5 14v-9m6 3V7m-3 3h6"/>
+              </svg>
+              <strong>共存模式</strong>
+              <small>保留 Grok 按钮</small>
+            </span>
+          </label>
+          <label data-mode="native">
+            <input type="radio" name="mode" value="native">
+            <span class="card">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 11a9 9 0 1 1 2.3 7M3 5v6h6M12 7.5V12l3 2"/>
+              </svg>
+              <strong>经典模式</strong>
+              <small>尝试恢复原生布局</small>
+            </span>
+          </label>
+        </div>
+        <label class="precision" for="exactCountToggle">
+          <span>
+            <strong>显示精确数字</strong>
+            <small>1.2万 <span aria-hidden="true">→</span> 12,345</small>
+          </span>
+          <input type="checkbox" role="switch" id="exactCountToggle">
+        </label>
+      </fieldset>
+
+      <footer>
+        <span id="status" role="status">正在读取设置…</span>
+        <button id="refresh" type="button" hidden>刷新页面</button>
+      </footer>
+    </main>
+  </body>
+</html>

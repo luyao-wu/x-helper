@@ -1,0 +1,281 @@
+:root {
+  color-scheme: dark;
+  --ink: #0e1014;
+  --muted: #a0a8b2;
+  --line: #292e36;
+  --accent: #53efbc;
+  background: var(--ink);
+  color: #f5f7fa;
+  font: 14px/1.45 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0 auto;
+  width: 352px;
+}
+
+header,
+.power,
+.precision,
+footer {
+  display: flex;
+  align-items: center;
+}
+
+header {
+  gap: 11px;
+  padding: 18px 19px;
+  border-bottom: 1px solid var(--line);
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 18px;
+  line-height: 1.3;
+  letter-spacing: -.5px;
+}
+
+.brand p {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.brand p span:first-child {
+  margin-inline: 2px;
+}
+
+label,
+input,
+button {
+  cursor: pointer;
+}
+
+.power {
+  margin-left: auto;
+  min-height: 40px;
+  gap: 9px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+input[role="switch"] {
+  appearance: none;
+  position: relative;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  background: #515967;
+  border-radius: 20px;
+  transition: background .15s;
+}
+
+input[role="switch"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: white;
+  transition: transform .15s;
+}
+
+input[role="switch"]:checked {
+  background: var(--accent);
+}
+
+input[role="switch"]:checked::after {
+  background: var(--ink);
+  transform: translateX(16px);
+}
+
+fieldset {
+  margin: 18px 19px 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.modes {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.modes label {
+  position: relative;
+}
+
+.modes input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.card {
+  display: block;
+  height: 100%;
+  padding: 13px;
+  border: 1px solid #30353e;
+  border-radius: 13px;
+  background: #181c22;
+}
+
+.card::after {
+  content: "";
+  position: absolute;
+  right: 13px;
+  top: 15px;
+  width: 12px;
+  height: 12px;
+  border: 1px solid #68717e;
+  border-radius: 50%;
+}
+
+svg {
+  display: block;
+  width: 23px;
+  height: 23px;
+  margin-bottom: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.9;
+  color: #c2c9d1;
+}
+
+strong {
+  display: block;
+  font-weight: 600;
+}
+
+small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+fieldset:enabled label:hover input:not(:checked) + .card {
+  border-color: #727b88;
+}
+
+.modes input:checked + .card {
+  border-color: var(--accent);
+  background: #112621;
+}
+
+.modes input:checked + .card::after {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: inset 0 0 0 3px #112621;
+}
+
+.modes input:checked + .card svg {
+  color: var(--accent);
+}
+
+.precision {
+  justify-content: space-between;
+  padding-block: 18px;
+}
+
+.precision small {
+  font-variant-numeric: tabular-nums;
+}
+
+.precision small span {
+  margin-inline: 4px;
+}
+
+footer {
+  border-top: 1px solid var(--line);
+  background: #12151a;
+  padding: 10px 19px;
+  min-height: 49px;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+#status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+#status::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #78818e;
+}
+
+#status[data-state="active"]::before {
+  background: var(--accent);
+}
+
+#status[data-state="notice"]::before {
+  background: #ffbf62;
+}
+
+button {
+  flex: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent);
+  border: 0;
+  border-radius: 7px;
+  background: #1a342e;
+  padding: 5px 10px;
+}
+
+button:enabled:hover {
+  background: #24483f;
+}
+
+input[role="switch"]:focus-visible,
+button:focus-visible,
+.modes input:focus-visible + .card {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+
+fieldset:disabled,
+button:disabled {
+  opacity: .55;
+}
+
+fieldset:disabled label,
+input:disabled,
+button:disabled {
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  input[role="switch"],
+  input[role="switch"]::after {
+    transition: none;
+  }
+}
